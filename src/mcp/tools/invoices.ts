@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { XeroClient } from "../../xero/client";
 import { resolveTenant } from "../../xero/client";
-import { toolError, toolOk } from "../../xero/errors";
+import { ConfirmationRequiredError, toolError, toolOk } from "../../xero/errors";
 import { buildQuery, summariseList } from "../../xero/pagination";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
@@ -113,7 +113,7 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"create_invoice",
-		"Create a sales invoice (ACCREC). Defaults to DRAFT status for safety. Requires accounting.invoices.",
+		"Create a sales invoice (ACCREC). Defaults to DRAFT. status AUTHORISED requires confirm:true. Requires accounting.invoices.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			contact_id: z.string().uuid().describe("Customer ContactID"),
@@ -124,12 +124,19 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 			status: z
 				.enum(["DRAFT", "SUBMITTED", "AUTHORISED"])
 				.default("DRAFT")
-				.describe("Defaults to DRAFT. Use AUTHORISED only when intentional."),
+				.describe("Defaults to DRAFT. AUTHORISED requires confirm:true."),
 			currency_code: z.string().optional(),
 			line_amount_types: z.enum(["Exclusive", "Inclusive", "NoTax"]).optional(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true when status is AUTHORISED. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.status === "AUTHORISED" && args.confirm !== true) {
+					throw new ConfirmationRequiredError("post an invoice");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const invoice: Record<string, unknown> = {
@@ -157,7 +164,7 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"create_bill",
-		"Create a bill/payable (ACCPAY). Defaults to DRAFT. Requires accounting.invoices.",
+		"Create a bill/payable (ACCPAY). Defaults to DRAFT. status AUTHORISED requires confirm:true. Requires accounting.invoices.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			contact_id: z.string().uuid().describe("Supplier ContactID"),
@@ -169,9 +176,16 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 			status: z.enum(["DRAFT", "SUBMITTED", "AUTHORISED"]).default("DRAFT"),
 			currency_code: z.string().optional(),
 			line_amount_types: z.enum(["Exclusive", "Inclusive", "NoTax"]).optional(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true when status is AUTHORISED. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.status === "AUTHORISED" && args.confirm !== true) {
+					throw new ConfirmationRequiredError("post a bill");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const invoice: Record<string, unknown> = {
@@ -200,7 +214,7 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"update_invoice",
-		"Update an existing invoice/bill. Requires accounting.invoices. Status changes (e.g. VOIDED) need care.",
+		"Update an existing invoice. status AUTHORISED, VOIDED, or DELETED requires confirm:true. Requires accounting.invoices.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			invoice_id: z.string().uuid(),
@@ -211,19 +225,23 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 			confirm: z
 				.boolean()
 				.optional()
-				.describe("Must be true when status is VOIDED or DELETED"),
+				.describe("Must be true when status is AUTHORISED, VOIDED, or DELETED."),
 		},
 		async (args) => {
 			try {
 				if (
-					(args.status === "VOIDED" || args.status === "DELETED") &&
+					(args.status === "AUTHORISED" ||
+						args.status === "VOIDED" ||
+						args.status === "DELETED") &&
 					args.confirm !== true
 				) {
-					return toolError(
-						new Error(
-							"Refusing VOIDED/DELETED without confirm:true. This is a destructive status change.",
-						),
-					);
+					const action =
+						args.status === "VOIDED"
+							? "void an invoice"
+							: args.status === "DELETED"
+								? "delete an invoice"
+								: "post an invoice";
+					throw new ConfirmationRequiredError(action);
 				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
@@ -246,7 +264,7 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 	// Alias for bills with clearer name
 	server.tool(
 		"update_bill",
-		"Update an ACCPAY bill (same endpoint as update_invoice). Requires accounting.invoices.",
+		"Update an ACCPAY bill (same endpoint as update_invoice). status AUTHORISED, VOIDED, or DELETED requires confirm:true. Requires accounting.invoices.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			invoice_id: z.string().uuid().describe("Bill InvoiceID"),
@@ -254,17 +272,26 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 			reference: z.string().optional(),
 			due_date: z.string().optional(),
 			line_items: z.array(lineItemSchema).optional(),
-			confirm: z.boolean().optional(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true when status is AUTHORISED, VOIDED, or DELETED."),
 		},
 		async (args) => {
 			try {
 				if (
-					(args.status === "VOIDED" || args.status === "DELETED") &&
+					(args.status === "AUTHORISED" ||
+						args.status === "VOIDED" ||
+						args.status === "DELETED") &&
 					args.confirm !== true
 				) {
-					return toolError(
-						new Error("Refusing VOIDED/DELETED without confirm:true."),
-					);
+					const action =
+						args.status === "VOIDED"
+							? "void a bill"
+							: args.status === "DELETED"
+								? "delete a bill"
+								: "post a bill";
+					throw new ConfirmationRequiredError(action);
 				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
@@ -286,13 +313,20 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"email_invoice",
-		"Email an ACCREC invoice to the contact via Xero. Requires accounting.invoices.",
+		"Email an ACCREC invoice to the contact via Xero. Requires confirm:true. Requires accounting.invoices.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			invoice_id: z.string().uuid(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This emails the contact."),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("email an invoice");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				await client.request("POST", `/Invoices/${args.invoice_id}/Email`, {
@@ -336,7 +370,7 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"create_credit_note",
-		"Create a credit note. Defaults to DRAFT. Requires accounting.invoices.",
+		"Create a credit note. Defaults to DRAFT. status AUTHORISED requires confirm:true. Requires accounting.invoices.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			type: z.enum(["ACCRECCREDIT", "ACCPAYCREDIT"]),
@@ -345,9 +379,16 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 			date: z.string().optional(),
 			status: z.enum(["DRAFT", "SUBMITTED", "AUTHORISED"]).default("DRAFT"),
 			reference: z.string().optional(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true when status is AUTHORISED. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.status === "AUTHORISED" && args.confirm !== true) {
+					throw new ConfirmationRequiredError("post a credit note");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const cn: Record<string, unknown> = {
@@ -372,16 +413,23 @@ export function registerInvoiceTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"allocate_credit_note",
-		"Allocate a credit note to an invoice. Requires accounting.invoices.",
+		"Allocate a credit note to an invoice. Requires confirm:true. Requires accounting.invoices.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			credit_note_id: z.string().uuid(),
 			invoice_id: z.string().uuid(),
 			amount: z.number().positive(),
 			date: z.string().optional().describe("YYYY-MM-DD"),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("allocate a credit note");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const allocation: Record<string, unknown> = {

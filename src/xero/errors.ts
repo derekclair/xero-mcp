@@ -15,6 +15,16 @@ export class XeroApiError extends Error {
 	}
 }
 
+/** Thrown before any Xero request when a ledger write is missing confirm:true. */
+export class ConfirmationRequiredError extends Error {
+	readonly code = "confirmation_required" as const;
+
+	constructor(action: string) {
+		super(`Refusing to ${action} without confirm:true. Nothing was sent to Xero.`);
+		this.name = "ConfirmationRequiredError";
+	}
+}
+
 export type ToolErrorBody = {
 	error: string;
 	code: string;
@@ -37,6 +47,18 @@ export function toolError(err: unknown): { content: { type: "text"; text: string
 			body.hint =
 				"Re-authenticate with the required Xero scopes, or check the connected user's organisation role.";
 		}
+		return {
+			content: [{ type: "text", text: JSON.stringify(body, null, 2) }],
+			isError: true,
+		};
+	}
+
+	if (err instanceof ConfirmationRequiredError) {
+		const body: ToolErrorBody = {
+			error: err.message,
+			code: "confirmation_required",
+			hint: "Show the user what will be posted. Call again with confirm:true only after they agree.",
+		};
 		return {
 			content: [{ type: "text", text: JSON.stringify(body, null, 2) }],
 			isError: true,
