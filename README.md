@@ -97,7 +97,7 @@ Point Xero redirect URI at `https://<worker>.workers.dev/callback`.
 | Tool registration | Tool is registered only if granted scopes cover it |
 | Tenant | `list_organisations` / `set_active_organisation`; every API call uses `xero-tenant-id` |
 | Org role | Connected Xero user's role still limits data (pass-through) |
-| Writes | Invoices/bills default to **DRAFT**; void/delete require `confirm: true` |
+| Writes | Invoices and bills default to **DRAFT**; posting, paying, emailing, voiding and deleting need `confirm: true`. Bank transactions have no draft status and always need it. |
 
 See [docs/SCOPES.md](docs/SCOPES.md) and [docs/SECURITY.md](docs/SECURITY.md).
 
@@ -107,7 +107,7 @@ See [docs/SCOPES.md](docs/SCOPES.md) and [docs/SECURITY.md](docs/SECURITY.md).
 2. `set_active_organisation` if multi-org  
 3. `list_accounts` / `list_contacts` as needed  
 4. `list_invoices` / `list_bills` / `get_aged_receivables` / reports  
-5. Writes only if read+write was granted: `create_invoice` (DRAFT), `create_payment`, etc.
+5. Writes only if read+write was granted. `create_invoice` (DRAFT) needs no `confirm`. Posting, paying, or emailing is refused unless the call includes `confirm: true`.
 
 ## Limitations (honest)
 
@@ -124,7 +124,7 @@ Details: [docs/LIMITATIONS.md](docs/LIMITATIONS.md) · tool catalog: [docs/TOOLS
 | `npm start` | Local Worker |
 | `npm run deploy` | Deploy to Cloudflare |
 | `npm run type-check` | TypeScript |
-| `npm test` | Unit tests (scopes) |
+| `npm test` | Unit tests (scopes and write guards) |
 | `npm run cf-typegen` | Regenerate Worker types |
 
 ## References

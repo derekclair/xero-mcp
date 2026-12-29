@@ -94,7 +94,7 @@ export function scopeBullets(preset: ScopePreset): string[] {
 		"View and use chart of accounts, tax rates, and tracking categories",
 		"View financial reports (P&L, balance sheet, trial balance, aged AR/AP, bank summary)",
 		"Upload and view document attachments",
-		"Note: writes default to DRAFT where possible; destructive actions require explicit confirmation",
+		"Note: invoices and bills default to DRAFT; posting, paying, emailing, voiding and deleting need confirm:true",
 	];
 }
 
