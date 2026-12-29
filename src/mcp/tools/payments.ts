@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { XeroClient } from "../../xero/client";
 import { resolveTenant } from "../../xero/client";
-import { toolError, toolOk } from "../../xero/errors";
+import { ConfirmationRequiredError, toolError, toolOk } from "../../xero/errors";
 import { buildQuery, summariseList } from "../../xero/pagination";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
@@ -48,7 +48,7 @@ export function registerPaymentTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"create_payment",
-		"Apply a payment to an invoice or bill (cash application). Requires accounting.payments. Money-moving — amounts must be explicit.",
+		"Apply a payment to an invoice or bill (cash application). Requires confirm:true. Requires accounting.payments. Money-moving — amounts must be explicit.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			invoice_id: z.string().uuid().describe("Invoice or bill InvoiceID"),
@@ -64,9 +64,16 @@ export function registerPaymentTools(server: McpServer, getClient: () => XeroCli
 				.boolean()
 				.optional()
 				.describe("Conversion-style flag; use carefully"),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("post a payment");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const payment: Record<string, unknown> = {
@@ -138,7 +145,7 @@ export function registerPaymentTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"create_batch_payment",
-		"Create a batch payment (multiple invoices, one bank withdrawal). Requires accounting.payments.",
+		"Create a batch payment (multiple invoices, one bank withdrawal). Requires confirm:true. Requires accounting.payments.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			account_id: z.string().uuid().describe("Bank AccountID"),
@@ -152,9 +159,16 @@ export function registerPaymentTools(server: McpServer, getClient: () => XeroCli
 					}),
 				)
 				.min(1),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("post a batch payment");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const batch: Record<string, unknown> = {
@@ -204,16 +218,23 @@ export function registerPaymentTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"allocate_overpayment",
-		"Allocate an overpayment to an invoice. Requires accounting.payments.",
+		"Allocate an overpayment to an invoice. Requires confirm:true. Requires accounting.payments.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			overpayment_id: z.string().uuid(),
 			invoice_id: z.string().uuid(),
 			amount: z.number().positive(),
 			date: z.string().optional(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("allocate an overpayment");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const allocation: Record<string, unknown> = {
@@ -263,16 +284,23 @@ export function registerPaymentTools(server: McpServer, getClient: () => XeroCli
 
 	server.tool(
 		"allocate_prepayment",
-		"Allocate a prepayment to an invoice. Requires accounting.payments.",
+		"Allocate a prepayment to an invoice. Requires confirm:true. Requires accounting.payments.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			prepayment_id: z.string().uuid(),
 			invoice_id: z.string().uuid(),
 			amount: z.number().positive(),
 			date: z.string().optional(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("allocate a prepayment");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const allocation: Record<string, unknown> = {

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { XeroClient } from "../../xero/client";
 import { resolveTenant } from "../../xero/client";
-import { toolError, toolOk } from "../../xero/errors";
+import { ConfirmationRequiredError, toolError, toolOk } from "../../xero/errors";
 import { buildQuery, summariseList } from "../../xero/pagination";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 
@@ -80,7 +80,7 @@ export function registerBankTools(server: McpServer, getClient: () => XeroClient
 
 	server.tool(
 		"create_bank_transaction",
-		"Create a spend or receive money bank transaction. Requires accounting.banktransactions. IsReconciled is for conversion-style use cases — prefer normal recon in Xero when feeds exist.",
+		"Create a spend or receive money bank transaction. Requires confirm:true (Xero has no draft status; this posts AUTHORISED). Requires accounting.banktransactions. IsReconciled is for conversion-style use cases — prefer normal recon in Xero when feeds exist.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			type: z.enum(["SPEND", "RECEIVE"]),
@@ -89,12 +89,19 @@ export function registerBankTools(server: McpServer, getClient: () => XeroClient
 			line_items: z.array(bankLineSchema).min(1),
 			date: z.string().optional().describe("YYYY-MM-DD"),
 			reference: z.string().optional(),
-			status: z.enum(["AUTHORISED", "DELETED"]).default("AUTHORISED"),
+			status: z.enum(["AUTHORISED"]).default("AUTHORISED"),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This posts to the live ledger."),
 			is_reconciled: z.boolean().optional(),
 			line_amount_types: z.enum(["Exclusive", "Inclusive", "NoTax"]).optional(),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("post a bank transaction");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const tx: Record<string, unknown> = {
@@ -128,7 +135,7 @@ export function registerBankTools(server: McpServer, getClient: () => XeroClient
 
 	server.tool(
 		"update_bank_transaction",
-		"Update a bank transaction (limited once reconciled). Requires accounting.banktransactions.",
+		"Update a bank transaction (limited once reconciled). status DELETED requires confirm:true. Requires accounting.banktransactions.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			bank_transaction_id: z.string().uuid(),
@@ -137,12 +144,12 @@ export function registerBankTools(server: McpServer, getClient: () => XeroClient
 			confirm: z
 				.boolean()
 				.optional()
-				.describe("Required true when status is DELETED"),
+				.describe("Must be true when status is DELETED."),
 		},
 		async (args) => {
 			try {
 				if (args.status === "DELETED" && args.confirm !== true) {
-					return toolError(new Error("Refusing DELETED without confirm:true."));
+					throw new ConfirmationRequiredError("delete a bank transaction");
 				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
@@ -189,7 +196,7 @@ export function registerBankTools(server: McpServer, getClient: () => XeroClient
 
 	server.tool(
 		"create_bank_transfer",
-		"Create a transfer between two bank accounts. Requires accounting.banktransactions.",
+		"Create a transfer between two bank accounts. Requires confirm:true (always posts). Requires accounting.banktransactions.",
 		{
 			tenant_id: z.string().uuid().optional(),
 			from_bank_account_id: z.string().uuid(),
@@ -197,9 +204,16 @@ export function registerBankTools(server: McpServer, getClient: () => XeroClient
 			amount: z.number().positive(),
 			date: z.string().optional().describe("YYYY-MM-DD"),
 			reference: z.string().optional(),
+			confirm: z
+				.boolean()
+				.optional()
+				.describe("Must be true. This posts to the live ledger."),
 		},
 		async (args) => {
 			try {
+				if (args.confirm !== true) {
+					throw new ConfirmationRequiredError("post a bank transfer");
+				}
 				const client = getClient();
 				client.setActiveTenantId(await resolveTenant(client, args.tenant_id));
 				const transfer: Record<string, unknown> = {
