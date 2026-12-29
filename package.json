@@ -13,16 +13,15 @@
 		"test:watch": "vitest"
 	},
 	"dependencies": {
-		"@cloudflare/workers-oauth-provider": "^0.8.1",
-		"@modelcontextprotocol/sdk": "1.29.0",
-		"agents": "^0.17.1",
-		"hono": "^4.12.27",
-		"zod": "^3.24.2"
+		"@cloudflare/workers-oauth-provider": "^1.5.0",
+		"@modelcontextprotocol/sdk": "1.32.2",
+		"agents": "^0.38.1",
+		"hono": "^5.0.6",
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"@cloudflare/workers-types": "^4.20260628.1",
-		"typescript": "^5.8.2",
-		"vitest": "^3.0.9",
-		"wrangler": "^4.14.0"
+		"typescript": "^7.1.2",
+		"vitest": "^5.1.2",
+		"wrangler": "^4.177.0"
 	}
 }

@@ -1,6 +1,7 @@
 import OAuthProvider from "@cloudflare/workers-oauth-provider";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { McpAgent } from "agents/mcp";
+import { env } from "cloudflare:workers";
 import type { Props } from "./auth/props";
 import { XeroHandler } from "./auth/xero-handler";
 import { registerAllTools } from "./mcp/register-tools";
@@ -113,4 +114,9 @@ export default new OAuthProvider({
 	clientRegistrationEndpoint: "/register",
 	defaultHandler: XeroHandler as any,
 	tokenEndpoint: "/token",
+	resourceMetadata: {
+		resource: env.MCP_RESOURCE_URL,
+		authorization_servers: [env.MCP_RESOURCE_URL],
+		resource_name: env.MCP_SERVER_NAME,
+	},
 });
