@@ -38,8 +38,8 @@ MCP clients **never** receive Xero access or refresh tokens.
 | Tool gating | `canRegisterTool` hides tools without required scopes |
 | Tenant isolation | `xero-tenant-id` from validated `/connections` only |
 | Org role | Xero enforces; we surface 403/validation errors |
-| Destructive writes | `confirm: true` for void/delete |
-| Safe defaults | Invoice/bill status defaults to `DRAFT` |
+| Ledger writes | Posting, paying, allocating, emailing, voiding, and deleting need `confirm: true`. The calling agent sets it. A refusal sends nothing to Xero. |
+| Safe defaults | Invoices, bills, and credit notes default to `DRAFT`. Bank transactions have no draft status. |
 | Rate limits | Surface 429 + Retry-After; no silent scope widening |
 
 ## Threats & mitigations

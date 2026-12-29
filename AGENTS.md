@@ -20,7 +20,7 @@ Capabilities (Phase 1):
 2. **Day-to-day tools** — contacts, AR/AP, payments, bank transactions, settings, reports, attachments  
 3. **Least privilege** — consent presets `read` | `readwrite`; tools gated by granted scopes  
 4. **Tenant isolation** — `xero-tenant-id` from validated `/connections` only  
-5. **Write safety** — DRAFT defaults; destructive ops need `confirm: true`  
+5. **Write safety** — invoices and bills default to DRAFT; posting, paying, emailing, voiding and deleting need `confirm: true`  
 
 ### Current state
 
@@ -32,9 +32,9 @@ Capabilities (Phase 1):
 | Client | `src/xero/client.ts` — fetch + tenant + refresh + DO token persistence |
 | Tools | `src/mcp/tools/*` registered via scope-gated `registerAllTools` |
 | DO class | `XeroMCP` matches `wrangler.jsonc` |
-| Tests | `npm test` (scope gating unit tests) |
+| Tests | `npm test` (scope gating and write-guard tests) |
 | Docs | `README.md`, `docs/SCOPES.md`, `SECURITY.md`, `TOOLS.md`, `LIMITATIONS.md` |
-| KV | Placeholder ids in wrangler — create real namespace before deploy |
+| KV | Real ids in `wrangler.jsonc` (PR #1), not placeholders |
 | Live smoke | Requires Xero app + Demo Company + secrets |
 
 ---
@@ -47,7 +47,7 @@ Capabilities (Phase 1):
 
 3. **No unrestricted Xero proxy.** No tool that accepts arbitrary method/path/body. Every capability is an explicit MCP tool with Zod schema and allowlisted endpoints.
 
-4. **Write tools require intent.** DRAFT by default. Void/delete need `confirm: true`.
+4. **Write tools require intent.** Invoices and bills default to DRAFT. Posting, paying, emailing, voiding and deleting need `confirm: true`. The calling agent sets `confirm`. Bank transactions have no draft status.
 
 5. **Tenant isolation is mandatory.** Tenant IDs must be in the user's connections. Fail closed if org context is missing.
 

@@ -344,7 +344,7 @@ function renderXeroConsentDialog(
         </label>
         <div class="warn">
           Accounting data is sensitive. Prefer <strong>Read only</strong> unless the agent must create or change transactions.
-          Writes default to DRAFT where possible; destructive actions require explicit confirmation in tools.
+          Invoices and bills default to DRAFT; posting, paying, emailing, voiding and deleting need confirm:true.
         </div>
         <div class="actions">
           <button type="button" class="secondary" onclick="window.history.back()">Cancel</button>
