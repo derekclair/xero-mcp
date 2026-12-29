@@ -41,7 +41,10 @@ cp .dev.vars.example .dev.vars
 #   XERO_CLIENT_ID=...
 #   XERO_CLIENT_SECRET=...
 #   COOKIE_ENCRYPTION_KEY=<long random string>
+#   MCP_RESOURCE_URL=http://localhost:8788
 ```
+
+`MCP_RESOURCE_URL` is the canonical origin of this Worker, with no path. `workers-oauth-provider` publishes it as the OAuth protected resource. For a deploy, set it to the Worker origin (`https://<worker>.workers.dev`) before the Worker will boot.
 
 Create a KV namespace and set the id in `wrangler.jsonc`:
 

@@ -12,3 +12,8 @@ COOKIE_ENCRYPTION_KEY=<random hex>
 # Optional overrides
 # XERO_SCOPES_OVERRIDE=
 # XERO_AUTH_MODE=web
+
+# Canonical origin of this Worker, no path. Required by workers-oauth-provider.
+# Local default matches `wrangler dev` on port 8788. In production set the
+# deployed origin, for example https://xero-mcp.<account>.workers.dev
+MCP_RESOURCE_URL=http://localhost:8788
